@@ -36,15 +36,17 @@
   }
   button.stem:active { transform: scale(.97); }
   button.stem:disabled { cursor: default; }
-  button.stem:disabled:not(.gekozen):not(.juist) { opacity: .45; }
+  button.stem:disabled:not(.gekozen):not(.juist):not(.fout) { opacity: .45; }
   .pet { font-size: 44px; line-height: 1; text-align: center; }
   .af .pet { transform: rotate(180deg); }
   .label { font-size: 18px; font-weight: 800; display: block; }
   .label small { font-weight: 700; color: var(--muted); }
   .optie { font-size: 15px; line-height: 1.35; display: block; margin-top: 3px; }
-  button.op.gekozen { border-color: var(--op); background: color-mix(in srgb, var(--op) 22%, transparent); }
-  button.af.gekozen { border-color: var(--af); background: color-mix(in srgb, var(--af) 22%, transparent); }
-  button.stem.juist { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 22%, transparent); }
+  /* je keuze: neutraal (zelfde kleur voor petje op en af), zodat niets het antwoord verraadt */
+  button.stem.gekozen { border-color: var(--fg); background: color-mix(in srgb, var(--fg) 14%, transparent); }
+  /* pas na de onthulling: goed = groen, jouw foute keuze = rood */
+  button.stem.juist { border-color: var(--op); background: color-mix(in srgb, var(--op) 22%, transparent); }
+  button.stem.fout { border-color: var(--af); background: color-mix(in srgb, var(--af) 22%, transparent); }
   button.gekozen .label small, button.juist .label small { color: var(--fg); }
   .pct { font-size: 13px; color: var(--muted); display: block; margin-top: 6px; font-variant-numeric: tabular-nums; }
 
@@ -127,7 +129,8 @@
       const n = letter === 'A' ? o.telling.a : o.telling.b;
       pct = '<span class="pct">' + Math.round(100 * n / o.telling.totaal) + '% (' + n + ' van ' + o.telling.totaal + ')</span>';
     }
-    const klassen = ['stem', cls, mijnKeuze === letter ? 'gekozen' : '', o && o.juist === letter ? 'juist' : ''].join(' ');
+    const klassen = ['stem', cls, mijnKeuze === letter ? 'gekozen' : '', o && o.juist === letter ? 'juist' : '',
+      o && mijnKeuze === letter && o.juist !== letter ? 'fout' : ''].join(' ');
     return '<button class="' + klassen + '" data-keuze="' + letter + '"' + (state.fase === 'stemmen' ? '' : ' disabled') + '>' +
       '<span class="pet">🧢</span>' +
       '<span><span class="label">' + naam + ' <small>· ' + letter + (o && o.juist === letter ? ' ✅' : '') + '</small></span>' +
