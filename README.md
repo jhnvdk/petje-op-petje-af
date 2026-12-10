@@ -1,9 +1,16 @@
 # Petje op petje af
 
-Een quiz voor op een avond of in de uitzending: de presentator stelt een vraag met twee antwoorden en de stemmers kiezen met hun telefoon 🧢 **petje op** (antwoord A) of 🧢 **petje af** (antwoord B). Daarna onthult de presentator het juiste antwoord met uitleg, en ziet iedereen of hij goed zat.
+Een quiz voor op een avond of in de uitzending: de presentator stelt een vraag met twee antwoorden en de stemmers kiezen met hun telefoon 🧢 **petje op** (antwoord A) of 🧢 **petje af** (antwoord B). Daarna onthult de presentator het juiste antwoord met uitleg, en ziet iedereen of hij goed zat. De presentator houdt een scorebord bij van alle spelers.
 
-- **`/`**: de stemmerspagina. Toont de actieve vraag, de twee antwoorden en na de onthulling het juiste antwoord, de uitleg, hoe er gestemd is en je eigen score.
-- **`/regie`**: de presentatorpagina, achter een pincode. Hier zet je een vraag klaar, zie je de stemmen live binnenkomen, sluit je het stemmen, onthul je het antwoord en ga je naar de volgende vraag.
+- **`/`**: de spelerspagina. Je vult eerst je naam in, daarna zie je de actieve vraag en de twee antwoorden. Na de onthulling zie je het juiste antwoord, de uitleg, hoe er gestemd is en of je goed zat. De totaalscore staat niet op de telefoons.
+- **`/regie`**: de presentatorpagina, achter een pincode. Hier zet je een vraag klaar, zie je de stemmen live binnenkomen, sluit je het stemmen, onthul je het antwoord en ga je naar de volgende vraag. Het **scorebord** toont alle spelers met hun punten, hoeveel er online zijn en wie de actieve vraag al beantwoord heeft.
+
+## Spelers en scorebord
+
+- Elke speler kiest bij binnenkomst een naam. Een naam kan maar één keer voorkomen (hoofdletters tellen niet).
+- De telefoon onthoudt de naam, dus na herladen speel je gewoon verder. Met **wijzig** kies je een andere naam; je punten blijven.
+- Je krijgt één punt per goed antwoord, op het moment dat de presentator het antwoord onthult.
+- **Nieuwe ronde** zet alle scores op 0. De spelers blijven in de lijst staan.
 
 ## Vragen toevoegen
 
@@ -31,8 +38,8 @@ Het juiste antwoord en de uitleg gaan pas naar de telefoons als je op **Onthul a
 ## Verloop
 
 1. Tik in `/regie` op **Start met vraag 1** (of **Activeer** bij een vraag). Elke telefoon springt direct naar die vraag en het stemmen gaat open.
-2. Stemmers kiezen petje op of petje af. Zolang het stemmen open is, mogen ze wisselen. Elke telefoon heeft één stem per vraag.
-3. **Stemmen sluiten** (optioneel), dan **Onthul antwoord**. De telefoons tonen het juiste antwoord, de uitleg, de verdeling en of je goed zat.
+2. Spelers kiezen petje op of petje af. Zolang het stemmen open is, mogen ze wisselen. Elke telefoon heeft één stem per vraag.
+3. **Stemmen sluiten** (optioneel), dan **Onthul antwoord**. De telefoons tonen het juiste antwoord, de uitleg, de verdeling en of je goed zat, en het scorebord in `/regie` wordt bijgewerkt.
 4. **Volgende: vraag 2 →**. Met **Nieuwe ronde** wis je alle stemmen en scores en begin je opnieuw.
 
 De stand wordt bewaard in `data.json` en blijft bewaard als de server herstart.

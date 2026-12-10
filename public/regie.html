@@ -53,6 +53,16 @@
   .item .sc { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; margin-top: 2px; }
   .tag { display: inline-block; font-size: 12px; padding: 1px 8px; border-radius: 99px; background: var(--line); color: var(--fg); margin-left: 4px; }
 
+  /* scorebord */
+  .bord { list-style: none; margin: 0; padding: 0; }
+  .bord li { display: grid; grid-template-columns: 32px 1fr auto; gap: 8px; align-items: center; padding: 7px 0; border-top: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+  .bord li:first-child { border-top: 0; }
+  .bord .pos { font-weight: 800; color: var(--muted); text-align: center; }
+  .bord li:nth-child(1) .pos { color: var(--accent); }
+  .bord .pnt { font-weight: 800; font-size: 18px; }
+  .bord .pnt small { font-weight: 400; color: var(--muted); font-size: 13px; }
+  .vink { font-size: 12px; color: var(--op); margin-left: 6px; }
+
   #login { max-width: 320px; margin: 15vh auto; }
   .fout { color: var(--af); font-size: 14px; min-height: 1.2em; margin-top: 6px; }
   .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--af); margin-right: 6px; }
@@ -83,11 +93,16 @@
 
     <div>
       <section class="card">
+        <h2 id="bordKop">Scorebord</h2>
+        <ol class="bord" id="bord"></ol>
+      </section>
+
+      <section class="card" style="margin-top:16px">
         <h2>Vragen</h2>
         <div id="lijst"></div>
         <div class="acties">
           <button class="klein" id="herlaad" title="Lees vragen.json opnieuw in na het toevoegen van vragen">vragen.json herladen</button>
-          <button class="klein" id="reset">Nieuwe ronde (stemmen wissen)</button>
+          <button class="klein" id="reset">Nieuwe ronde (scores op 0)</button>
         </div>
         <div class="fout" id="lijstFout"></div>
       </section>
@@ -162,6 +177,16 @@
         '</div>';
     }
 
+    const sb = st.scorebord || [];
+    const gestemd = sb.filter(p => p.gestemd).length;
+    $('bordKop').textContent = 'Scorebord · ' + sb.length + ' spelers · ' + st.online + ' online' + (v ? ' · ' + gestemd + ' gestemd' : '');
+    let pos = 0, vorige = null;
+    $('bord').innerHTML = sb.length ? sb.map((p, i) => {
+      if (p.goed !== vorige) { pos = i + 1; vorige = p.goed; }
+      return '<li><span class="pos">' + pos + '</span><span>' + esc(p.naam) + (v && p.gestemd ? '<span class="vink">✓ gestemd</span>' : '') + '</span>' +
+        '<span class="pnt">' + p.goed + ' <small>van ' + p.gespeeld + '</small></span></li>';
+    }).join('') : '<li class="muted" style="display:block">Nog geen spelers. Ze vullen hun naam in op ' + esc(location.host) + '.</li>';
+
     $('lijst').innerHTML = st.vragen.map(q =>
       '<div class="item' + (v && q.id === v.id ? ' is-actief' : '') + '">' +
         '<div class="n">' + q.nummer + '</div>' +
@@ -182,7 +207,7 @@
     $('lijstFout').textContent = r.ok ? '' : d.error;
   };
   $('reset').onclick = async () => {
-    if (confirm('Alle stemmen en scores wissen en opnieuw beginnen?')) await api('POST', '/api/reset');
+    if (confirm('Alle stemmen en scores wissen en opnieuw beginnen? De spelers blijven in de lijst staan.')) await api('POST', '/api/reset');
   };
 </script>
 </body>
