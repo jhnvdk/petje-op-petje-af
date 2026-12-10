@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Petje op petje af – regie</title>
+<style>
+  :root {
+    --bg: #f7f3ec; --card: #fffdf9; --fg: #1d1a16; --muted: #786f62; --line: #e4dccf;
+    --op: #2f9e5b; --af: #d0452f; --accent: #e5a50a;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #16130f; --card: #201c17; --fg: #f6efe3; --muted: #a89f90; --line: #3a332a; --accent: #f2b632; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+  .wrap { max-width: 1100px; margin: 0 auto; padding: 16px; }
+  h1 { font-size: 20px; margin: 0; }
+  header { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+  .muted { color: var(--muted); font-size: 14px; }
+  .grid { display: grid; grid-template-columns: 1.3fr 1fr; gap: 16px; align-items: start; }
+  @media (max-width: 800px) { .grid { grid-template-columns: 1fr; } }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .12em; color: var(--muted); margin: 0 0 12px; }
+  button { font: inherit; border-radius: 10px; border: 1px solid var(--line); background: var(--card); color: var(--fg); padding: 8px 14px; cursor: pointer; }
+  button.primair { background: var(--accent); border-color: var(--accent); color: #1d1a16; font-weight: 700; }
+  button.klein { padding: 4px 10px; font-size: 13px; }
+  button:disabled { opacity: .4; cursor: default; }
+  input { font: inherit; width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--fg); }
+  label { display: block; font-size: 13px; color: var(--muted); margin: 8px 0 4px; }
+
+  /* actieve vraag */
+  .actief .nr { font-size: 14px; font-weight: 800; color: var(--accent); text-transform: uppercase; letter-spacing: .1em; }
+  .actief .vraag { font-size: 26px; font-weight: 800; line-height: 1.25; margin: 6px 0 14px; }
+  .opties { display: grid; gap: 8px; }
+  .opt { border: 2px solid var(--line); border-radius: 10px; padding: 10px 12px; line-height: 1.4; }
+  .opt.juist { border-color: var(--accent); }
+  .opt b { display: block; }
+  .opt.a b { color: var(--op); } .opt.b b { color: var(--af); }
+  .uitleg { margin-top: 12px; padding: 10px 12px; border-radius: 10px; background: var(--bg); line-height: 1.5; }
+  .balk { display: flex; height: 34px; border-radius: 8px; overflow: hidden; background: var(--line); margin: 16px 0 6px; }
+  .balk .a { background: var(--op); } .balk .b { background: var(--af); }
+  .telling { display: flex; justify-content: space-between; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .telling .a { color: var(--op); } .telling .b { color: var(--af); }
+  .acties { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+
+  /* lijst */
+  .item { display: grid; grid-template-columns: 34px 1fr auto; gap: 10px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); }
+  .item:first-child { border-top: 0; }
+  .item .n { font-size: 20px; font-weight: 800; text-align: center; font-variant-numeric: tabular-nums; }
+  .item.is-actief .n { color: var(--accent); }
+  .item .t { font-weight: 600; line-height: 1.3; }
+  .item .sc { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; margin-top: 2px; }
+  .tag { display: inline-block; font-size: 12px; padding: 1px 8px; border-radius: 99px; background: var(--line); color: var(--fg); margin-left: 4px; }
+
+  #login { max-width: 320px; margin: 15vh auto; }
+  .fout { color: var(--af); font-size: 14px; min-height: 1.2em; margin-top: 6px; }
+  .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--af); margin-right: 6px; }
+  .dot.on { background: var(--op); }
+</style>
+</head>
+<body>
+
+<div id="login" class="card">
+  <h1>Regie</h1>
+  <label for="pin">Pincode</label>
+  <input id="pin" type="password" inputmode="numeric" autocomplete="current-password">
+  <div class="fout" id="loginFout"></div>
+  <button class="primair" id="loginKnop" style="margin-top:8px;width:100%">Inloggen</button>
+</div>
+
+<div id="app" class="wrap" hidden>
+  <header>
+    <div>
+      <h1>🧢 Petje op petje af · regie</h1>
+      <div class="muted">Stemmers gaan naar <strong id="url"></strong></div>
+    </div>
+    <div class="muted"><span class="dot" id="dot"></span><span id="conn">verbinden…</span></div>
+  </header>
+
+  <div class="grid">
+    <section class="card actief" id="actief"></section>
+
+    <div>
+      <section class="card">
+        <h2>Vragen</h2>
+        <div id="lijst"></div>
+        <div class="acties">
+          <button class="klein" id="herlaad" title="Lees vragen.json opnieuw in na het toevoegen van vragen">vragen.json herladen</button>
+          <button class="klein" id="reset">Nieuwe ronde (stemmen wissen)</button>
+        </div>
+        <div class="fout" id="lijstFout"></div>
+      </section>
+    </div>
+  </div>
+</div>
+
+<script src="/socket.io/socket.io.js"></script>
+<script>
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+  let pin = '';
+  try { pin = sessionStorage.getItem('pin') || ''; } catch {}
+  let st = { vragen: [], vraag: null, fase: null };
+  const socket = io({ autoConnect: false });
+
+  $('url').textContent = location.host;
+
+  async function login(p) {
+    const r = await fetch('/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pin: p }) });
+    const { ok } = await r.json();
+    if (!ok) { $('loginFout').textContent = 'Onjuiste pincode'; return; }
+    pin = p;
+    try { sessionStorage.setItem('pin', p); } catch {}
+    $('login').hidden = true; $('app').hidden = false;
+    socket.connect();
+  }
+  $('loginKnop').onclick = () => login($('pin').value);
+  $('pin').onkeydown = e => { if (e.key === 'Enter') login($('pin').value); };
+  if (pin) login(pin);
+
+  socket.on('connect', () => {
+    $('dot').classList.add('on'); $('conn').textContent = 'live';
+    socket.emit('join-regie', pin, ok => { if (!ok) location.reload(); });
+  });
+  socket.on('disconnect', () => { $('dot').classList.remove('on'); $('conn').textContent = 'verbinding kwijt'; });
+  socket.on('admin', s => { st = s; render(); });
+
+  const api = (method, url, body) => fetch(url, {
+    method, headers: { 'Content-Type': 'application/json', 'x-pin': pin }, body: body ? JSON.stringify(body) : undefined,
+  });
+  const pct = (n, t) => t ? Math.round(100 * n / t) : 0;
+  const faseTekst = { stemmen: 'stemmen open', gesloten: 'stemmen gesloten', onthuld: 'antwoord onthuld' };
+
+  function render() {
+    const v = st.vraag && st.vragen.find(x => x.id === st.vraag.id);
+    const idx = v ? st.vragen.indexOf(v) : -1;
+    const volgende = st.vragen[idx + 1];
+
+    if (!v) {
+      $('actief').innerHTML = '<h2>Actieve vraag</h2><p class="muted">Geen vraag actief. Stemmers zien "Wachten op de volgende vraag".</p>' +
+        (st.vragen[0] ? '<div class="acties"><button class="primair" onclick="activeer(\'' + esc(st.vragen[0].id) + '\')">Start met vraag 1</button></div>' : '');
+    } else {
+      const t = v.telling, p = pct(t.a, t.totaal);
+      $('actief').innerHTML =
+        '<h2>Actieve vraag · ' + faseTekst[st.fase] + '</h2>' +
+        '<div class="nr">Vraag ' + v.nummer + ' van ' + st.vragen.length + '</div>' +
+        '<div class="vraag">' + esc(v.vraag) + '</div>' +
+        '<div class="opties">' +
+          '<div class="opt a' + (v.juist === 'A' ? ' juist' : '') + '"><b>🧢 Petje op · A' + (v.juist === 'A' ? ' ✅' : '') + '</b>' + esc(v.a) + '</div>' +
+          '<div class="opt b' + (v.juist === 'B' ? ' juist' : '') + '"><b>🧢 Petje af · B' + (v.juist === 'B' ? ' ✅' : '') + '</b>' + esc(v.b) + '</div>' +
+        '</div>' +
+        '<div class="uitleg"><strong>Uitleg' + (st.fase === 'onthuld' ? '' : ' (nog alleen zichtbaar voor jou)') + ':</strong> ' + esc(v.uitleg) + '</div>' +
+        '<div class="balk"><div class="a" style="width:' + (t.totaal ? p : 0) + '%"></div><div class="b" style="width:' + (t.totaal ? 100 - p : 0) + '%"></div></div>' +
+        '<div class="telling"><span class="a">Op ' + t.a + '</span><span class="muted">' + t.totaal + ' stemmen</span><span class="b">' + t.b + ' Af</span></div>' +
+        '<div class="acties">' +
+          (st.fase === 'stemmen' ? '<button onclick="fase(\'gesloten\')">Stemmen sluiten</button>' : '') +
+          (st.fase !== 'stemmen' ? '<button onclick="fase(\'stemmen\')">Stemmen heropenen</button>' : '') +
+          (st.fase !== 'onthuld' ? '<button class="primair" onclick="fase(\'onthuld\')">Onthul antwoord</button>' : '') +
+          (volgende ? '<button' + (st.fase === 'onthuld' ? ' class="primair"' : '') + ' onclick="activeer(\'' + esc(volgende.id) + '\')">Volgende: vraag ' + volgende.nummer + ' →</button>' : '') +
+          '<button onclick="socket.emit(\'deactivate\')">Pauze</button>' +
+        '</div>';
+    }
+
+    $('lijst').innerHTML = st.vragen.map(q =>
+      '<div class="item' + (v && q.id === v.id ? ' is-actief' : '') + '">' +
+        '<div class="n">' + q.nummer + '</div>' +
+        '<div><div class="t">' + esc(q.vraag) + '</div>' +
+          '<div class="sc">Op ' + q.telling.a + ' · Af ' + q.telling.b + ' · juist: ' + (q.juist === 'A' ? 'op' : 'af') +
+          (q.onthuld ? '<span class="tag">onthuld</span>' : '') + '</div></div>' +
+        '<div>' + (v && q.id === v.id ? '<button class="klein" disabled>Actief</button>'
+          : '<button class="klein primair" onclick="activeer(\'' + esc(q.id) + '\')">Activeer</button>') + '</div>' +
+      '</div>').join('');
+  }
+
+  window.activeer = id => socket.emit('activate', id);
+  window.fase = f => socket.emit('fase', f);
+
+  $('herlaad').onclick = async () => {
+    const r = await api('POST', '/api/vragen/herlaad');
+    const d = await r.json();
+    $('lijstFout').textContent = r.ok ? '' : d.error;
+  };
+  $('reset').onclick = async () => {
+    if (confirm('Alle stemmen en scores wissen en opnieuw beginnen?')) await api('POST', '/api/reset');
+  };
+</script>
+</body>
+</html>

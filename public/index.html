@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#16130f">
+<title>Petje op petje af</title>
+<style>
+  :root {
+    --bg: #16130f; --fg: #f6efe3; --muted: #a89f90; --line: #3a332a; --card: #201c17;
+    --op: #3fbf6f; --af: #e0533d; --accent: #f2b632;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    background: var(--bg); color: var(--fg);
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    display: flex; flex-direction: column; min-height: 100dvh;
+    padding: max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom));
+  }
+  header { display: flex; justify-content: space-between; align-items: center; font-size: 14px; color: var(--muted); gap: 8px; }
+  .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--af); margin-right: 6px; }
+  .dot.on { background: var(--op); }
+  main { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 14px; width: 100%; max-width: 520px; margin: 0 auto; padding: 16px 0; }
+  .wacht { font-size: 22px; color: var(--muted); text-align: center; }
+  .nr { font-size: 13px; text-transform: uppercase; letter-spacing: .12em; color: var(--accent); font-weight: 700; }
+  .vraag { font-size: 24px; font-weight: 800; line-height: 1.25; }
+  .status { min-height: 1.5em; color: var(--muted); font-size: 15px; }
+
+  .knoppen { display: flex; flex-direction: column; gap: 12px; }
+  button.stem {
+    border: 3px solid var(--line); background: transparent; color: var(--fg); font: inherit;
+    border-radius: 18px; padding: 14px 16px; text-align: left; cursor: pointer;
+    display: grid; grid-template-columns: 56px 1fr; gap: 12px; align-items: center;
+    transition: transform .08s, background .15s, border-color .15s, opacity .15s;
+  }
+  button.stem:active { transform: scale(.97); }
+  button.stem:disabled { cursor: default; }
+  button.stem:disabled:not(.gekozen):not(.juist) { opacity: .45; }
+  .pet { font-size: 44px; line-height: 1; text-align: center; }
+  .af .pet { transform: rotate(180deg); }
+  .label { font-size: 18px; font-weight: 800; display: block; }
+  .label small { font-weight: 700; color: var(--muted); }
+  .optie { font-size: 15px; line-height: 1.35; display: block; margin-top: 3px; }
+  button.op.gekozen { border-color: var(--op); background: color-mix(in srgb, var(--op) 22%, transparent); }
+  button.af.gekozen { border-color: var(--af); background: color-mix(in srgb, var(--af) 22%, transparent); }
+  button.stem.juist { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 22%, transparent); }
+  button.gekozen .label small, button.juist .label small { color: var(--fg); }
+  .pct { font-size: 13px; color: var(--muted); display: block; margin-top: 6px; font-variant-numeric: tabular-nums; }
+
+  .uitslag { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 14px 16px; }
+  .uitslag .kop { font-size: 20px; font-weight: 800; margin-bottom: 6px; }
+  .uitslag .kop.goed { color: var(--op); } .uitslag .kop.fout { color: var(--af); }
+  .uitslag p { margin: 0; line-height: 1.45; }
+  .score { text-align: center; color: var(--muted); font-size: 14px; }
+</style>
+</head>
+<body>
+  <header>
+    <div>🧢 Petje op petje af</div>
+    <div><span class="dot" id="dot"></span><span id="conn">verbinden…</span></div>
+  </header>
+
+  <main id="main">
+    <div class="wacht">Wachten op de volgende vraag…</div>
+  </main>
+
+<script src="/socket.io/socket.io.js"></script>
+<script>
+  let voterId;
+  try { voterId = localStorage.getItem('voterId'); } catch {}
+  if (!voterId) {
+    voterId = (crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2) + Date.now());
+    try { localStorage.setItem('voterId', voterId); } catch {}
+  }
+
+  const socket = io();
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+  let state = { vraag: null, fase: null };
+  let mijnKeuze = null, score = { goed: 0, gespeeld: 0 };
+
+  socket.on('connect', () => { $('dot').classList.add('on'); $('conn').textContent = 'live'; });
+  socket.on('disconnect', () => { $('dot').classList.remove('on'); $('conn').textContent = 'verbinding kwijt'; });
+
+  socket.on('state', s => {
+    const vorigeId = state.vraag && state.vraag.id;
+    const nieuwId = s.vraag && s.vraag.id;
+    const gewisseld = nieuwId !== vorigeId;
+    const onthuldNu = s.fase === 'onthuld' && state.fase !== 'onthuld';
+    state = s;
+    if (gewisseld) mijnKeuze = null;
+    if (navigator.vibrate && nieuwId && (gewisseld || onthuldNu)) navigator.vibrate(60);
+    // eigen keuze en score ophalen (ook na herladen van de pagina)
+    socket.emit('my-vote', { voterId, vraagId: nieuwId }, r => { mijnKeuze = r.keuze; score = r.score; render(); });
+    render();
+  });
+
+  function knop(letter) {
+    const v = state.vraag, o = state.onthulling;
+    const cls = letter === 'A' ? 'op' : 'af';
+    const naam = letter === 'A' ? 'Petje op' : 'Petje af';
+    const tekst = letter === 'A' ? v.a : v.b;
+    let pct = '';
+    if (o && o.telling.totaal) {
+      const n = letter === 'A' ? o.telling.a : o.telling.b;
+      pct = '<span class="pct">' + Math.round(100 * n / o.telling.totaal) + '% (' + n + ' van ' + o.telling.totaal + ')</span>';
+    }
+    const klassen = ['stem', cls, mijnKeuze === letter ? 'gekozen' : '', o && o.juist === letter ? 'juist' : ''].join(' ');
+    return '<button class="' + klassen + '" data-keuze="' + letter + '"' + (state.fase === 'stemmen' ? '' : ' disabled') + '>' +
+      '<span class="pet">🧢</span>' +
+      '<span><span class="label">' + naam + ' <small>· ' + letter + (o && o.juist === letter ? ' ✅' : '') + '</small></span>' +
+      '<span class="optie">' + esc(tekst) + '</span>' + pct + '</span></button>';
+  }
+
+  function render() {
+    if (!state.vraag) {
+      $('main').innerHTML = '<div class="wacht">Wachten op de volgende vraag…</div>' + scoreHtml();
+      return;
+    }
+    const v = state.vraag, o = state.onthulling;
+    const status = state.fase === 'stemmen'
+      ? (mijnKeuze ? 'Je keuze is binnen. Je kunt nog wisselen.' : 'Petje op of petje af? Tik je keuze aan.')
+      : state.fase === 'gesloten' ? (mijnKeuze ? 'Stemmen is gesloten. Spannend…' : 'Stemmen is gesloten.')
+      : '';
+
+    let uitslag = '';
+    if (o) {
+      const kop = !mijnKeuze ? 'Het juiste antwoord: ' + (o.juist === 'A' ? 'petje op' : 'petje af')
+        : mijnKeuze === o.juist ? 'Goed! 🎉' : 'Helaas, fout';
+      const klasse = !mijnKeuze ? '' : mijnKeuze === o.juist ? 'goed' : 'fout';
+      uitslag = '<div class="uitslag"><div class="kop ' + klasse + '">' + kop + '</div><p>' + esc(o.uitleg) + '</p></div>';
+    }
+
+    $('main').innerHTML =
+      '<div class="nr">Vraag ' + v.nummer + ' van ' + state.aantal + '</div>' +
+      '<div class="vraag">' + esc(v.vraag) + '</div>' +
+      '<div class="status">' + status + '</div>' +
+      '<div class="knoppen">' + knop('A') + knop('B') + '</div>' +
+      uitslag + scoreHtml();
+
+    for (const b of document.querySelectorAll('button.stem')) b.onclick = () => stem(b.dataset.keuze);
+  }
+
+  function scoreHtml() {
+    return score.gespeeld ? '<div class="score">Jouw score: ' + score.goed + ' van ' + score.gespeeld + ' goed</div>' : '';
+  }
+
+  function stem(keuze) {
+    const vraagId = state.vraag && state.vraag.id;
+    const vorige = mijnKeuze;
+    mijnKeuze = keuze; render();
+    socket.emit('vote', { voterId, vraagId, keuze }, r => {
+      if (!r.ok) { mijnKeuze = vorige; render(); }
+    });
+  }
+</script>
+</body>
+</html>
