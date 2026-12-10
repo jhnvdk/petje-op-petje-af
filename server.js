@@ -20,7 +20,9 @@ const vraagById = id => vragen.find(v => v.id === id) || null;
 // fase:     'stemmen' | 'gesloten' | 'onthuld'
 // votes:    { [vraagId]: { [voterId]: 'A' | 'B' } }
 // onthuld:  [vraagId, ...]  vragen waarvan het antwoord al getoond is (telt mee voor de score)
-let db = { activeId: null, fase: 'stemmen', votes: {}, onthuld: [] };
+// spelers:  { [voterId]: naam }
+const leeg = () => ({ activeId: null, fase: 'stemmen', votes: {}, onthuld: [], spelers: {} });
+let db = leeg();
 try { db = { ...db, ...JSON.parse(fs.readFileSync(DATA_FILE, 'utf8')) }; } catch {}
 if (db.activeId && !vraagById(db.activeId)) db.activeId = null;
 
@@ -57,6 +59,8 @@ const publicState = () => {
 const adminState = () => ({
   ...publicState(),
   vragen: vragen.map(v => ({ ...v, telling: tally(v.id), onthuld: isOnthuld(v.id) })),
+  scorebord: scorebord(),
+  online: online(),
 });
 
 function score(voterId) {
@@ -70,6 +74,19 @@ function score(voterId) {
   }
   return { goed, gespeeld };
 }
+
+// alle spelers met naam, meeste punten eerst, bij gelijke stand op naam
+function scorebord() {
+  const actief = activeVraag();
+  return Object.entries(db.spelers)
+    .map(([id, naam]) => ({
+      naam, ...score(id),
+      gestemd: !!(actief && (db.votes[actief.id] || {})[id]),
+    }))
+    .sort((x, y) => y.goed - x.goed || x.naam.localeCompare(y.naam, 'nl'));
+}
+const online = () => new Set([...io.sockets.sockets.values()].map(s => s.data.voterId).filter(Boolean)).size;
+const schoneNaam = n => String(n || '').replace(/\s+/g, ' ').trim().slice(0, 30);
 
 // ---------- http ----------
 const app = express();
@@ -98,7 +115,7 @@ app.post('/api/vragen/herlaad', auth, (_, res) => {
 
 // nieuwe ronde: alle stemmen en onthullingen wissen
 app.post('/api/reset', auth, (_, res) => {
-  db = { activeId: null, fase: 'stemmen', votes: {}, onthuld: [] };
+  db = { ...leeg(), spelers: db.spelers }; // namen blijven, scores gaan terug naar 0
   save(); broadcastAll();
   res.json({ ok: true });
 });
@@ -115,6 +132,20 @@ function broadcastAll() {
 
 io.on('connection', socket => {
   socket.emit('state', publicState());
+
+  // speler meldt zich met een naam (ook na herladen, met dezelfde voterId)
+  socket.on('join', ({ voterId, naam } = {}, cb) => {
+    naam = schoneNaam(naam);
+    if (!voterId || !naam) return cb && cb({ ok: false, reden: 'Vul je naam in' });
+    voterId = String(voterId).slice(0, 64);
+    const bezet = Object.entries(db.spelers).some(([id, n]) => id !== voterId && n.toLowerCase() === naam.toLowerCase());
+    if (bezet) return cb && cb({ ok: false, reden: 'Die naam is al in gebruik, kies een andere' });
+    db.spelers[voterId] = naam;
+    socket.data.voterId = voterId;
+    save(); broadcastAdmin();
+    cb && cb({ ok: true, naam });
+  });
+  socket.on('disconnect', () => { if (socket.data.voterId) broadcastAdmin(); });
 
   socket.on('join-regie', (pin, cb) => {
     if (pin !== PIN) return cb && cb(false);
@@ -149,7 +180,7 @@ io.on('connection', socket => {
   // stemmer kiest; alleen geldig voor de vraag die nú actief is en zolang het stemmen open is
   socket.on('vote', ({ voterId, vraagId, keuze } = {}, cb) => {
     const ok = db.activeId && db.fase === 'stemmen' && vraagId === db.activeId && voterId &&
-      (keuze === 'A' || keuze === 'B');
+      db.spelers[voterId] && (keuze === 'A' || keuze === 'B');
     if (!ok) return cb && cb({ ok: false, reden: 'Stemmen is gesloten of de vraag is gewisseld' });
     (db.votes[vraagId] ||= {})[String(voterId).slice(0, 64)] = keuze;
     save(); broadcastAdmin();
@@ -157,7 +188,7 @@ io.on('connection', socket => {
   });
 
   socket.on('my-vote', ({ voterId, vraagId } = {}, cb) => {
-    cb && cb({ keuze: (db.votes[vraagId] || {})[voterId] || null, score: score(voterId) });
+    cb && cb({ keuze: (db.votes[vraagId] || {})[voterId] || null });
   });
 });
 

@@ -52,7 +52,13 @@
   .uitslag .kop { font-size: 20px; font-weight: 800; margin-bottom: 6px; }
   .uitslag .kop.goed { color: var(--op); } .uitslag .kop.fout { color: var(--af); }
   .uitslag p { margin: 0; line-height: 1.45; }
-  .score { text-align: center; color: var(--muted); font-size: 14px; }
+  .naamform { display: flex; flex-direction: column; gap: 12px; text-align: center; }
+  .naamform h1 { font-size: 26px; margin: 0; }
+  .naamform input { font: inherit; font-size: 20px; padding: 14px 16px; border-radius: 14px; border: 2px solid var(--line); background: var(--card); color: var(--fg); text-align: center; }
+  .naamform button { font: inherit; font-size: 18px; font-weight: 800; padding: 14px; border-radius: 14px; border: 0; background: var(--accent); color: #1d1a16; cursor: pointer; }
+  .naamform .fout { color: var(--af); min-height: 1.3em; font-size: 15px; }
+  .speler { color: var(--muted); font-size: 14px; text-align: center; }
+  .speler a { color: var(--muted); }
 </style>
 </head>
 <body>
@@ -78,9 +84,24 @@
   const $ = id => document.getElementById(id);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
   let state = { vraag: null, fase: null };
-  let mijnKeuze = null, score = { goed: 0, gespeeld: 0 };
+  let mijnKeuze = null;
+  let naam = null, ingelogd = false;
+  try { naam = localStorage.getItem('naam'); } catch {}
 
-  socket.on('connect', () => { $('dot').classList.add('on'); $('conn').textContent = 'live'; });
+  function meldAan(n, cb) {
+    socket.emit('join', { voterId, naam: n }, r => {
+      if (r.ok) {
+        naam = r.naam; ingelogd = true;
+        try { localStorage.setItem('naam', naam); } catch {}
+      } else { ingelogd = false; }
+      render(); cb && cb(r);
+    });
+  }
+
+  socket.on('connect', () => {
+    $('dot').classList.add('on'); $('conn').textContent = 'live';
+    if (naam) meldAan(naam);
+  });
   socket.on('disconnect', () => { $('dot').classList.remove('on'); $('conn').textContent = 'verbinding kwijt'; });
 
   socket.on('state', s => {
@@ -91,8 +112,8 @@
     state = s;
     if (gewisseld) mijnKeuze = null;
     if (navigator.vibrate && nieuwId && (gewisseld || onthuldNu)) navigator.vibrate(60);
-    // eigen keuze en score ophalen (ook na herladen van de pagina)
-    socket.emit('my-vote', { voterId, vraagId: nieuwId }, r => { mijnKeuze = r.keuze; score = r.score; render(); });
+    // eigen keuze ophalen (ook na herladen van de pagina)
+    socket.emit('my-vote', { voterId, vraagId: nieuwId }, r => { mijnKeuze = r.keuze; render(); });
     render();
   });
 
@@ -113,9 +134,32 @@
       '<span class="optie">' + esc(tekst) + '</span>' + pct + '</span></button>';
   }
 
+  function naamScherm(fout) {
+    $('main').innerHTML =
+      '<form class="naamform" id="naamform"><h1>Doe mee!</h1>' +
+      '<div class="status">Vul je naam in om mee te spelen.</div>' +
+      '<input id="naam" maxlength="30" autocomplete="nickname" placeholder="Je naam" value="' + esc(naam || '') + '" required>' +
+      '<button type="submit">Meedoen</button><div class="fout" id="naamfout">' + esc(fout || '') + '</div></form>';
+    $('naamform').onsubmit = e => {
+      e.preventDefault();
+      meldAan($('naam').value, r => { if (!r.ok) naamScherm(r.reden); });
+    };
+    $('naam').focus();
+  }
+
+  window.andereNaam = () => { ingelogd = false; naam = null; try { localStorage.removeItem('naam'); } catch {} render(); };
+
+  function spelerHtml() {
+    return '<div class="speler">Je speelt als <strong>' + esc(naam) + '</strong> · <a href="#" onclick="andereNaam();return false">wijzig</a></div>';
+  }
+
   function render() {
+    if (!ingelogd) {
+      if (!document.getElementById('naamform')) naamScherm();
+      return;
+    }
     if (!state.vraag) {
-      $('main').innerHTML = '<div class="wacht">Wachten op de volgende vraag…</div>' + scoreHtml();
+      $('main').innerHTML = '<div class="wacht">Wachten op de volgende vraag…</div>' + spelerHtml();
       return;
     }
     const v = state.vraag, o = state.onthulling;
@@ -137,13 +181,9 @@
       '<div class="vraag">' + esc(v.vraag) + '</div>' +
       '<div class="status">' + status + '</div>' +
       '<div class="knoppen">' + knop('A') + knop('B') + '</div>' +
-      uitslag + scoreHtml();
+      uitslag + spelerHtml();
 
     for (const b of document.querySelectorAll('button.stem')) b.onclick = () => stem(b.dataset.keuze);
-  }
-
-  function scoreHtml() {
-    return score.gespeeld ? '<div class="score">Jouw score: ' + score.goed + ' van ' + score.gespeeld + ' goed</div>' : '';
   }
 
   function stem(keuze) {
